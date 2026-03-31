@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.chat-container {
+  height: calc(100vh - 200px);
+}
+
+.message-bubble {
+  animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+  from { 
+    opacity: 0; 
+    transform: translateY(10px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
+
+.upload-area {
+  transition: all 0.3s ease;
+}
+
+.upload-area:hover {
+  border-color: #4f46e5;
+  background-color: #f9fafb;
+}
+
+.upload-area.dragover {
+  border-color: #4f46e5;
+  background-color: #eef2ff;
+}

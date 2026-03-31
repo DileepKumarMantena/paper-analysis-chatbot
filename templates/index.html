@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Paper Analysis Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .chat-container {
+            height: calc(100vh - 200px);
+        }
+        .message-bubble {
+            animation: fadeIn 0.3s ease-in;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .upload-area {
+            transition: all 0.3s ease;
+        }
+        .upload-area:hover {
+            border-color: #4f46e5;
+            background-color: #f9fafb;
+        }
+        .upload-area.dragover {
+            border-color: #4f46e5;
+            background-color: #eef2ff;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">
+                <i class="fas fa-file-alt text-indigo-600 mr-3"></i>
+                Paper Analysis Chatbot
+            </h1>
+            <p class="text-gray-600">Upload a research paper image to discover what makes it exceptional</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Upload Section -->
+            <section class="lg:col-span-1">
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-upload text-indigo-600 mr-2"></i>
+                        Upload Paper
+                    </h2>
+                    
+                    <div id="uploadArea" class="upload-area border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600 mb-2">Drag & drop your paper image here</p>
+                        <p class="text-sm text-gray-500 mb-4">or</p>
+                        <button class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition">
+                            Browse Files
+                        </button>
+                        <input type="file" id="fileInput" accept="image/*" class="hidden">
+                        <p class="text-xs text-gray-500 mt-4">Supported: JPG, PNG, GIF</p>
+                    </div>
+                    
+                    <div id="previewContainer" class="mt-4 hidden">
+                        <h3 class="text-sm font-semibold text-gray-700 mb-2">Preview:</h3>
+                        <img id="imagePreview" class="w-full rounded-lg shadow-sm" alt="Paper preview">
+                        <button id="analyzeBtn" class="w-full mt-4 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition">
+                            <i class="fas fa-search mr-2"></i>Analyze Paper
+                        </button>
+                    </div>
+                    
+                    <div id="loadingIndicator" class="hidden mt-4">
+                        <div class="flex items-center justify-center">
+                            <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                            <span class="ml-3 text-gray-600">Analyzing paper...</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Chat Section -->
+            <section class="lg:col-span-2">
+                <div class="bg-white rounded-lg shadow-md h-full flex flex-col">
+                    <div class="p-4 border-b border-gray-200">
+                        <h2 class="text-xl font-semibold text-gray-800">
+                            <i class="fas fa-comments text-indigo-600 mr-2"></i>
+                            Research Assistant
+                        </h2>
+                    </div>
+                    
+                    <div id="chatContainer" class="chat-container flex-1 overflow-y-auto p-4 space-y-4">
+                        <div class="text-center text-gray-500 py-8">
+                            <i class="fas fa-robot text-4xl mb-4"></i>
+                            <p>Upload a research paper to start the conversation</p>
+                        </div>
+                    </div>
+                    
+                    <div class="p-4 border-t border-gray-200">
+                        <div class="flex space-x-2">
+                            <input 
+                                type="text" 
+                                id="chatInput" 
+                                placeholder="Ask about the paper's significance..." 
+                                class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                disabled
+                            >
+                            <button 
+                                id="sendBtn" 
+                                class="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition disabled:bg-gray-400"
+                                disabled
+                            >
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        let paperContext = '';
+        let isAnalyzing = false;
+
+        // File upload handling
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewContainer = document.getElementById('previewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const chatContainer = document.getElementById('chatContainer');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileSelect(files[0]);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please select an image file');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imagePreview.src = e.target.result;
+                previewContainer.classList.remove('hidden');
+                uploadArea.classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+            
+            // Store file for analysis
+            window.selectedFile = file;
+        }
+
+        analyzeBtn.addEventListener('click', analyzePaper);
+        
+        async function analyzePaper() {
+            if (isAnalyzing) return;
+            
+            isAnalyzing = true;
+            loadingIndicator.classList.remove('hidden');
+            analyzeBtn.disabled = true;
+            
+            const formData = new FormData();
+            formData.append('image', window.selectedFile);
+            
+            try {
+                const response = await fetch('/analyze-paper', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    paperContext = result.paper_analysis + '\n\n' + result.comparative_analysis;
+                    displayAnalysis(result);
+                    enableChat();
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error) {
+                console.error('Analysis error:', error);
+                addMessage('bot', `Sorry, I encountered an error: ${error.message}`);
+            } finally {
+                isAnalyzing = false;
+                loadingIndicator.classList.add('hidden');
+                analyzeBtn.disabled = false;
+            }
+        }
+
+        function displayAnalysis(result) {
+            chatContainer.innerHTML = '';
+            
+            addMessage('bot', `📄 **Paper Analysis Complete!**\n\n${result.paper_analysis}`);
+            
+            setTimeout(() => {
+                addMessage('bot', `🔍 **What Makes This Paper Exceptional:**\n\n${result.comparative_analysis}\n\nFeel free to ask me any questions about this paper!`);
+            }, 1000);
+        }
+
+        function enableChat() {
+            chatInput.disabled = false;
+            sendBtn.disabled = false;
+            chatInput.placeholder = "Ask about the paper's significance, methodology, or impact...";
+        }
+
+        function addMessage(sender, message) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message-bubble flex ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+            
+            const bubble = document.createElement('div');
+            bubble.className = `max-w-xs lg:max-w-md px-4 py-3 rounded-lg ${
+                sender === 'user' 
+                    ? 'bg-indigo-600 text-white' 
+                    : 'bg-gray-100 text-gray-800'
+            }`;
+            
+            // Convert markdown-style formatting to HTML
+            const formattedMessage = message
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n/g, '<br>');
+            
+            bubble.innerHTML = formattedMessage;
+            messageDiv.appendChild(bubble);
+            chatContainer.appendChild(messageDiv);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        async function sendMessage() {
+            const message = chatInput.value.trim();
+            if (!message) return;
+            
+            addMessage('user', message);
+            chatInput.value = '';
+            
+            sendBtn.disabled = true;
+            chatInput.disabled = true;
+            
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        paper_context: paperContext
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    addMessage('bot', result.response);
+                } else {
+                    throw new Error(result.error);
+                }
+            } catch (error) {
+                console.error('Chat error:', error);
+                addMessage('bot', `Sorry, I encountered an error: ${error.message}`);
+            } finally {
+                sendBtn.disabled = false;
+                chatInput.disabled = false;
+                chatInput.focus();
+            }
+        }
+    </script>
+</body>
+</html>
